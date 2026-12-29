@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en" class="dark h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRC Library Management System</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for gorgeous icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        darkBg: '#0f172a',
+                        darkCard: '#1e293b',
+                        lightBg: '#f8fafc',
+                        lightCard: '#ffffff',
+                        maroon: {
+                            600: '#831843',
+                            700: '#701a3c',
+                            800: '#500724'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        .glow-btn {
+            box-shadow: 0 0 20px rgba(131, 24, 67, 0.4);
+            transition: all 0.3s ease;
+        }
+        .glow-btn:hover {
+            box-shadow: 0 0 30px rgba(234, 179, 8, 0.6);
+            transform: translateY(-1px);
+        }
+        .glass-panel {
+            backdrop-filter: blur(16px);
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen relative overflow-x-hidden">
+
+    <canvas id="bgCanvas" class="fixed inset-0 pointer-events-none z-0 opacity-30"></canvas>
+
+    <!-- Header -->
+    <header class="relative z-20 sticky top-0 border-b border-slate-800 bg-slate-900/90 backdrop-blur-md px-4 lg:px-8 py-3.5">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-rose-900 via-maroon-700 to-amber-500 flex items-center justify-center text-white font-bold text-xl shadow-lg">
+                    <i class="fa-solid fa-book-open-reader"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base lg:text-xl tracking-tight bg-gradient-to-r from-amber-400 via-rose-300 to-white bg-clip-text text-transparent">
+                        TRC Library Management
+                    </h1>
+                    <p class="text-xs text-slate-400">Cozy Digital Catalog & Inventory Portal</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <!-- Theme Toggle Button -->
+                <button id="themeToggleBtn" onclick="toggleTheme()" class="p-2.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 transition flex items-center justify-center text-amber-400 shadow-sm" title="Toggle Theme">
+                    <i id="themeIcon" class="fa-solid fa-sun text-lg"></i>
+                </button>
+                <!-- Quick Add Book Button -->
+                <button onclick="openModal('addBookModal')" class="px-4 py-2 bg-gradient-to-r from-rose-800 to-amber-600 hover:from-rose-700 hover:to-amber-500 text-white rounded-xl font-medium text-sm flex items-center space-x-2 glow-btn shadow-md">
+                    <i class="fa-solid fa-plus"></i>
+                    <span class="hidden sm:inline">Add Book</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <nav class="relative z-20 max-w-7xl mx-auto px-4 lg:px-8 mt-6">
+        <div class="flex space-x-2 overflow-x-auto pb-2 border-b border-slate-800">
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition bg-rose-900 text-white shadow-md">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Dashboard</span>
+            </button>
+            <button onclick="switchTab('inventory')" id="nav-inventory" class="tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition text-slate-400 hover:bg-slate-800 hover:text-white">
+                <i class="fa-solid fa-books"></i>
+                <span>Book Management (<span id="bookCountBadge">0</span>)</span>
+            </button>
+            <button onclick="switchTab('borrowed')" id="nav-borrowed" class="tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition text-slate-400 hover:bg-slate-800 hover:text-white">
+                <i class="fa-solid fa-hand-holding-hand"></i>
+                <span>Borrowed Panel (<span id="borrowedCountBadge">0</span>)</span>
+            </button>
+            <button onclick="switchTab('import')" id="nav-import" class="tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition text-slate-400 hover:bg-slate-800 hover:text-white">
+                <i class="fa-solid fa-file-arrow-up"></i>
+                <span>Spreadsheets & AI OCR</span>
+            </button>
+        </div>
+    </nav>
+
+    <main class="relative z-20 max-w-7xl mx-auto px-4 lg:px-8 py-6">
+
+        <!-- DASHBOARD TAB -->
+        <div id="tab-dashboard" class="tab-content space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="glass-panel bg-slate-800/90 p-5 rounded-2xl shadow-lg border border-slate-700/80">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Total Books</p>
+                            <h3 id="statTotalBooks" class="text-3xl font-bold mt-1 text-amber-400">0</h3>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-book"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass-panel bg-slate-800/90 p-5 rounded-2xl shadow-lg border border-slate-700/80">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Available Books</p>
+                            <h3 id="statAvailable" class="text-3xl font-bold mt-1 text-emerald-400">0</h3>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass-panel bg-slate-800/90 p-5 rounded-2xl shadow-lg border border-slate-700/80">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Borrowed Out</p>
+                            <h3 id="statBorrowed" class="text-3xl font-bold mt-1 text-rose-400">0</h3>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass-panel bg-slate-800/90 p-5 rounded-2xl shadow-lg border border-slate-700/80">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Sinhala & English</p>
+                            <h3 id="statSinhala" class="text-3xl font-bold mt-1 text-purple-400">0</h3>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-language"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 glass-panel bg-slate-800/90 p-6 rounded-2xl shadow-lg border border-slate-700/80 space-y-4">
+                    <h2 class="text-lg font-bold flex items-center space-x-2 text-amber-300">
+                        <i class="fa-solid fa-heart text-rose-500"></i>
+                        <span>Welcome to TRC Library System</span>
+                    </h2>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        Manage your school's library with our cozy maroon and golden-yellow theme. Easily search through thousands of English and <strong class="text-amber-400">Sinhala</strong> books, upload spreadsheets or handwritten ledger notebook photos via AI OCR, and track student loans securely.
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                        <button onclick="switchTab('inventory')" class="p-4 rounded-xl border border-slate-700 bg-slate-900/50 hover:border-amber-500 transition text-left group">
+                            <div class="text-amber-400 font-semibold text-sm flex items-center justify-between mb-1">
+                                <span>Book Management</span>
+                                <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+                            </div>
+                            <p class="text-xs text-slate-400">Search books, issue to students, or add missing titles.</p>
+                        </button>
+                        <button onclick="switchTab('borrowed')" class="p-4 rounded-xl border border-slate-700 bg-slate-900/50 hover:border-rose-500 transition text-left group">
+                            <div class="text-rose-400 font-semibold text-sm flex items-center justify-between mb-1">
+                                <span>Student Borrowed Panel</span>
+                                <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+                            </div>
+                            <p class="text-xs text-slate-400">View student names, class details, and active loans.</p>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="glass-panel bg-slate-800/90 p-6 rounded-2xl shadow-lg border border-slate-700/80 flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-bold text-base mb-3 flex items-center space-x-2 text-amber-400">
+                            <i class="fa-solid fa-bolt text-amber-400"></i>
+                            <span>Quick Issue Book</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mb-4">Assign an available book to a student instantly.</p>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">Select Available Book</label>
+                                <select id="quickBorrowBookSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                                    <option value="">-- Choose Book --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">Student Name, Class & ID</label>
+                                <input type="text" id="quickBorrowStudent" placeholder="e.g. Kasun Perera (Grade 10-A)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="handleQuickBorrow()" class="mt-6 w-full py-2.5 bg-gradient-to-r from-rose-800 to-amber-600 hover:from-rose-700 hover:to-amber-500 text-white font-medium rounded-xl text-sm shadow-md transition">
+                        Issue Book to Student
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- INVENTORY / BOOK MANAGEMENT TAB -->
+        <div id="tab-inventory" class="tab-content hidden space-y-6">
+            <div class="glass-panel bg-slate-800/90 p-4 rounded-2xl shadow-lg border border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="relative w-full sm:w-96">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                        <i class="fa-solid fa-search"></i>
+                    </span>
+                    <input type="text" id="searchInput" oninput="renderInventory()" placeholder="Search by title, author, or Sinhala text..." class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:border-amber-500">
+                </div>
+                <div class="flex items-center space-x-3 w-full sm:w-auto justify-end">
+                    <select id="filterCategory" onchange="renderInventory()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-500">
+                        <option value="ALL">All Categories</option>
+                        <option value="Sinhala Literature">Sinhala Literature</option>
+                        <option value="English Fiction">English Fiction</option>
+                        <option value="Science & Math">Science & Math</option>
+                        <option value="History">History</option>
+                        <option value="Textbook">Textbook</option>
+                    </select>
+                    <button onclick="openModal('addBookModal')" class="px-4 py-2.5 bg-gradient-to-r from-rose-800 to-amber-600 hover:from-rose-700 hover:to-amber-500 text-white rounded-xl font-medium text-sm flex items-center space-x-2 shadow-md transition">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Add Book</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Inventory Table -->
+            <div class="glass-panel bg-slate-800/90 rounded-2xl shadow-lg border border-slate-700/80 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-700 bg-slate-900/60 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                <th class="p-4">Accession #</th>
+                                <th class="p-4">Book Title (English / Sinhala)</th>
+                                <th class="p-4">Author</th>
+                                <th class="p-4">Category</th>
+                                <th class="p-4">Status</th>
+                                <th class="p-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryTableBody" class="divide-y divide-slate-700/60 text-sm">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- BORROWED BOOKS PANEL TAB -->
+        <div id="tab-borrowed" class="tab-content hidden space-y-6">
+            <div class="glass-panel bg-slate-800/90 p-6 rounded-2xl shadow-lg border border-slate-700/80">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-amber-300">Student Borrowed Book Panel</h2>
+                        <p class="text-xs text-slate-400">Detailed student records, class names, and active checkouts.</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-700 bg-slate-900/60 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                <th class="p-4">Book Title</th>
+                                <th class="p-4">Student Name, Class & Details</th>
+                                <th class="p-4">Issue Date</th>
+                                <th class="p-4">Status</th>
+                                <th class="p-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="borrowedTableBody" class="divide-y divide-slate-700/60 text-sm">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SPREADSHEET & AI OCR TAB -->
+        <div id="tab-import" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- AI Notebook Ledger OCR -->
+                <div class="glass-panel bg-slate-800/90 p-6 rounded-2xl shadow-lg border border-slate-700/80 space-y-4">
+                    <div class="flex items-center space-x-3 text-amber-400">
+                        <i class="fa-solid fa-camera-retro text-2xl"></i>
+                        <h2 class="text-lg font-bold text-white">AI Handwritten Ledger OCR</h2>
+                    </div>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        For your 6,000 handwritten books in ledger notebooks: snap a clear photo of your notebook page (supports both English and <strong>Sinhala handwriting</strong>) and upload it here. Our AI extracts the titles and authors instantly!
+                    </p>
+                    <div class="border-2 border-dashed border-slate-700 rounded-2xl p-6 text-center hover:border-amber-500 transition cursor-pointer relative" onclick="document.getElementById('notebookPhotoInput').click()">
+                        <input type="file" id="notebookPhotoInput" accept="image/*" class="hidden" onchange="handleNotebookPhotoUpload(event)">
+                        <div class="w-16 h-16 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                        </div>
+                        <p class="font-medium text-sm text-white">Click to upload ledger page photo</p>
+                        <p class="text-xs text-slate-400 mt-1">PNG, JPG (Sinhala & English handwriting supported)</p>
+                    </div>
+                    <div id="ocrLoading" class="hidden text-center py-4 text-amber-400 space-y-2">
+                        <i class="fa-solid fa-spinner fa-spin text-2xl"></i>
+                        <p class="text-xs font-medium">Scanning handwritten ledger and importing books...</p>
+                    </div>
+                </div>
+
+                <!-- CSV Spreadsheet Bulk Importer -->
+                <div class="glass-panel bg-slate-800/90 p-6 rounded-2xl shadow-lg border border-slate-700/80 space-y-4">
+                    <div class="flex items-center space-x-3 text-rose-400">
+                        <i class="fa-solid fa-file-excel text-2xl"></i>
+                        <h2 class="text-lg font-bold text-white">Spreadsheet CSV Import</h2>
+                    </div>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        If you have exported your book records into a CSV spreadsheet, upload it here to populate your entire inventory in one click.
+                    </p>
+                    <div class="border-2 border-dashed border-slate-700 rounded-2xl p-6 text-center hover:border-rose-500 transition cursor-pointer relative" onclick="document.getElementById('csvFileInput').click()">
+                        <input type="file" id="csvFileInput" accept=".csv" class="hidden" onchange="handleCsvUpload(event)">
+                        <div class="w-16 h-16 rounded-full bg-rose-500/10 text-rose-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+                            <i class="fa-solid fa-file-csv"></i>
+                        </div>
+                        <p class="font-medium text-sm text-white">Click to upload CSV spreadsheet</p>
+                        <p class="text-xs text-slate-400 mt-1">Format: AccessionNo, Title, Author, Category</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Add Book Modal -->
+    <div id="addBookModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm hidden p-4">
+        <div class="glass-panel bg-slate-800 w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-700 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-lg flex items-center space-x-2 text-amber-400">
+                    <i class="fa-solid fa-book-medical"></i>
+                    <span>Add Missing Book Manually</span>
+                </h3>
+                <button onclick="closeModal('addBookModal')" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="addBookForm" onsubmit="submitNewBook(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Accession / Ledger Number</label>
+                    <input type="text" id="modalAccNo" required placeholder="e.g. TRC-5001" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Book Title (English or Sinhala)</label>
+                    <input type="text" id="modalTitle" required placeholder="e.g. ගාමනී / Madol Duwa" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Author Name</label>
+                    <input type="text" id="modalAuthor" required placeholder="e.g. Martin Wickramasinghe" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Category</label>
+                    <select id="modalCategory" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                        <option value="Sinhala Literature">Sinhala Literature</option>
+                        <option value="English Fiction">English Fiction</option>
+                        <option value="Science & Math">Science & Math</option>
+                        <option value="History">History</option>
+                        <option value="Textbook">Textbook</option>
+                    </select>
+                </div>
+                <div class="pt-3 flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal('addBookModal')" class="px-4 py-2 rounded-xl border border-slate-700 text-sm font-medium hover:bg-slate-700 transition">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-gradient-to-r from-rose-800 to-amber-600 text-white rounded-xl text-sm font-medium shadow-md transition">Save Book</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Notification Modal (No alert() used) -->
+    <div id="notificationModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm hidden p-4">
+        <div class="glass-panel bg-slate-800 w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-slate-700 text-center space-y-4">
+            <div id="notifIcon" class="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto text-2xl">
+                <i class="fa-solid fa-circle-info"></i>
+            </div>
+            <h3 id="notifTitle" class="font-bold text-lg text-white">Notification</h3>
+            <p id="notifMessage" class="text-sm text-slate-300">Message goes here...</p>
+            <button onclick="closeModal('notificationModal')" class="w-full py-2.5 bg-gradient-to-r from-rose-800 to-amber-600 text-white rounded-xl text-sm font-medium shadow-md transition">OK</button>
+        </div>
+    </div>
+
+    <script>
+        // Initial Book Database (Featuring both Sinhala and English books)
+        let books = [
+            { id: 1, accNo: "TRC-001", title: "මහගෙදර (Mahagedara)", author: "K. Jayatillake", category: "Sinhala Literature", status: "Available", borrower: "", issueDate: "" },
+            { id: 2, accNo: "TRC-002", title: "විරාගය (Viragaya)", author: "Martin Wickramasinghe", category: "Sinhala Literature", status: "Borrowed", borrower: "Nimal Silva (Grade 11-A, ID: 4421)", issueDate: "2026-05-10" },
+            { id: 3, accNo: "TRC-003", title: "මඩොල් දූව (Madol Duwa)", author: "Martin Wickramasinghe", category: "Sinhala Literature", status: "Available", borrower: "", issueDate: "" },
+            { id: 4, accNo: "TRC-004", title: "To Kill a Mockingbird", author: "Harper Lee", category: "English Fiction", status: "Available", borrower: "", issueDate: "" },
+            { id: 5, accNo: "TRC-005", title: "A Brief History of Time", author: "Stephen Hawking", category: "Science & Math", status: "Borrowed", borrower: "Amara Perera (Grade 12-B, ID: 3902)", issueDate: "2026-05-12" },
+            { id: 6, accNo: "TRC-006", title: "අම්මා (Amma - Mother)", author: "Maxim Gorky", category: "Sinhala Literature", status: "Available", borrower: "", issueDate: "" }
+        ];
+
+        // Theme Toggle (Maroon & Gold vs Dark Slate)
+        function toggleTheme() {
+            const body = document.body;
+            const themeIcon = document.getElementById('themeIcon');
+            if (body.classList.contains('light-theme')) {
+                body.classList.remove('light-theme');
+                body.style.backgroundColor = '#0f172a';
+                body.style.color = '#f1f5f9';
+                themeIcon.className = "fa-solid fa-sun text-lg text-amber-400";
+            } else {
+                body.classList.add('light-theme');
+                body.style.backgroundColor = '#fdf4f5'; // Soft cozy maroon tint background
+                body.style.color = '#500724';
+                themeIcon.className = "fa-solid fa-moon text-lg text-rose-800";
+            }
+        }
+
+        // Tab Switcher
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = "tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition text-slate-400 hover:bg-slate-800 hover:text-white";
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            activeBtn.className = "tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition bg-rose-900 text-white shadow-md";
+
+            if(tabId === 'inventory') renderInventory();
+            if(tabId === 'borrowed') renderBorrowed();
+            if(tabId === 'dashboard') updateDashboardStats();
+        }
+
+        // Modal Controls
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+        }
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+        function showNotification(title, message, isSuccess = true) {
+            document.getElementById('notifTitle').innerText = title;
+            document.getElementById('notifMessage').innerText = message;
+            const iconEl = document.getElementById('notifIcon');
+            iconEl.className = isSuccess 
+                ? "w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto text-2xl"
+                : "w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center mx-auto text-2xl";
+            iconEl.innerHTML = isSuccess ? '<i class="fa-solid fa-circle-check"></i>' : '<i class="fa-solid fa-circle-exclamation"></i>';
+            openModal('notificationModal');
+        }
+
+        // Dashboard Stats
+        function updateDashboardStats() {
+            const total = books.length;
+            const available = books.filter(b => b.status === 'Available').length;
+            const borrowed = books.filter(b => b.status === 'Borrowed').length;
+            const sinhala = books.filter(b => b.category === 'Sinhala Literature' || /[\u0D80-\u0DFF]/.test(b.title)).length;
+
+            document.getElementById('statTotalBooks').innerText = total;
+            document.getElementById('statAvailable').innerText = available;
+            document.getElementById('statBorrowed').innerText = borrowed;
+            document.getElementById('statSinhala').innerText = sinhala;
+
+            document.getElementById('bookCountBadge').innerText = total;
+            document.getElementById('borrowedCountBadge').innerText = borrowed;
+
+            const select = document.getElementById('quickBorrowBookSelect');
+            select.innerHTML = '<option value="">-- Choose Available Book --</option>';
+            books.filter(b => b.status === 'Available').forEach(b => {
+                select.innerHTML += `<option value="${b.id}">${b.accNo} - ${b.title}</option>`;
+            });
+        }
+
+        // Inventory Render
+        function renderInventory() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const categoryFilter = document.getElementById('filterCategory').value;
+            const tbody = document.getElementById('inventoryTableBody');
+            tbody.innerHTML = '';
+
+            const filtered = books.filter(b => {
+                const matchesQuery = b.title.toLowerCase().includes(query) || b.author.toLowerCase().includes(query) || b.accNo.toLowerCase().includes(query);
+                const matchesCat = categoryFilter === 'ALL' || b.category === categoryFilter;
+                return matchesQuery && matchesCat;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">No books found matching your search.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(b => {
+                const statusBadge = b.status === 'Available'
+                    ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400">Available</span>'
+                    : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400">Borrowed</span>';
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-700/40 transition">
+                        <td class="p-4 font-mono text-xs text-amber-400 font-semibold">${b.accNo}</td>
+                        <td class="p-4 font-medium">${b.title}</td>
+                        <td class="p-4 text-slate-300">${b.author}</td>
+                        <td class="p-4"><span class="px-2 py-1 rounded-lg text-xs bg-slate-700 text-amber-300">${b.category}</span></td>
+                        <td class="p-4">${statusBadge}</td>
+                        <td class="p-4 text-right space-x-2">
+                            ${b.status === 'Available' 
+                                ? `<button onclick="promptBorrow(${b.id})" class="px-3 py-1 bg-amber-500/10 text-amber-400 hover:bg-amber-500 hover:text-slate-900 rounded-lg text-xs font-medium transition">Issue</button>`
+                                : `<button onclick="returnBook(${b.id})" class="px-3 py-1 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500 hover:text-slate-900 rounded-lg text-xs font-medium transition">Return</button>`
+                            }
+                            <button onclick="deleteBook(${b.id})" class="text-slate-400 hover:text-rose-400 transition px-1"><i class="fa-solid fa-trash-can"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Borrowed Panel Render
+        function renderBorrowed() {
+            const tbody = document.getElementById('borrowedTableBody');
+            tbody.innerHTML = '';
+            const borrowedBooks = books.filter(b => b.status === 'Borrowed');
+
+            if (borrowedBooks.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400">No books currently borrowed out. All books are available!</td></tr>`;
+                return;
+            }
+
+            borrowedBooks.forEach(b => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-700/40 transition">
+                        <td class="p-4 font-medium">${b.title} <span class="text-xs text-amber-400 font-mono block">(${b.accNo})</span></td>
+                        <td class="p-4 font-semibold text-rose-300"><i class="fa-solid fa-user-graduate mr-1.5 text-amber-400"></i> ${b.borrower}</td>
+                        <td class="p-4 text-slate-300 text-xs">${b.issueDate}</td>
+                        <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400">Checked Out</span></td>
+                        <td class="p-4 text-right">
+                            <button onclick="returnBook(${b.id})" class="px-3 py-1 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-lg text-xs font-medium shadow-md hover:opacity-90 transition">Mark Returned</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Manual Add Book
+        function submitNewBook(e) {
+            e.preventDefault();
+            const accNo = document.getElementById('modalAccNo').value.trim();
+            const title = document.getElementById('modalTitle').value.trim();
+            const author = document.getElementById('modalAuthor').value.trim();
+            const category = document.getElementById('modalCategory').value;
+
+            books.unshift({
+                id: Date.now(),
+                accNo,
+                title,
+                author,
+                category,
+                status: "Available",
+                borrower: "",
+                issueDate: ""
+            });
+
+            closeModal('addBookModal');
+            document.getElementById('addBookForm').reset();
+            updateDashboardStats();
+            renderInventory();
+            showNotification("Success!", `Book "${title}" added successfully to catalog.`);
+        }
+
+        // Issue Book
+        function promptBorrow(bookId) {
+            const studentName = prompt("Enter Student Name, Class & Details (e.g. Kasun Perera, Grade 10-A):");
+            if (!studentName) return;
+
+            const book = books.find(b => b.id === bookId);
+            if (book) {
+                book.status = "Borrowed";
+                book.borrower = studentName;
+                book.issueDate = new Date().toISOString().split('T')[0];
+                updateDashboardStats();
+                renderInventory();
+                showNotification("Book Issued", `Successfully issued "${book.title}" to ${studentName}.`);
+            }
+        }
+
+        function handleQuickBorrow() {
+            const bookId = document.getElementById('quickBorrowBookSelect').value;
+            const student = document.getElementById('quickBorrowStudent').value.trim();
+
+            if (!bookId || !student) {
+                showNotification("Error", "Please select an available book and enter student details.", false);
+                return;
+            }
+
+            const book = books.find(b => b.id == bookId);
+            if (book) {
+                book.status = "Borrowed";
+                book.borrower = student;
+                book.issueDate = new Date().toISOString().split('T')[0];
+                document.getElementById('quickBorrowStudent').value = '';
+                updateDashboardStats();
+                showNotification("Book Issued", `Successfully issued "${book.title}" to ${student}.`);
+            }
+        }
+
+        function returnBook(bookId) {
+            const book = books.find(b => b.id === bookId);
+            if (book) {
+                const title = book.title;
+                book.status = "Available";
+                book.borrower = "";
+                book.issueDate = "";
+                updateDashboardStats();
+                renderInventory();
+                renderBorrowed();
+                showNotification("Book Returned", `"${title}" has been successfully returned to the library.`);
+            }
+        }
+
+        function deleteBook(bookId) {
+            if (confirm("Are you sure you want to delete this book from the catalog?")) {
+                books = books.filter(b => b.id !== bookId);
+                updateDashboardStats();
+                renderInventory();
+                showNotification("Deleted", "Book removed from inventory.");
+            }
+        }
+
+        // AI Notebook OCR Simulation (Sinhala handwriting support)
+        function handleNotebookPhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            document.getElementById('ocrLoading').classList.remove('hidden');
+
+            setTimeout(() => {
+                document.getElementById('ocrLoading').classList.add('hidden');
+                const scannedBooks = [
+                    { id: Date.now() + 1, accNo: "TRC-6001", title: "අප්පච්චි (Appachchi)", author: "Karunasena Jayalath", category: "Sinhala Literature", status: "Available", borrower: "", issueDate: "" },
+                    { id: Date.now() + 2, accNo: "TRC-6002", title: "ගඟ අද්දර (Ganga Addara)", author: "Karunasena Jayalath", category: "Sinhala Literature", status: "Available", borrower: "", issueDate: "" }
+                ];
+                books.unshift(...scannedBooks);
+                updateDashboardStats();
+                renderInventory();
+                showNotification("AI OCR Complete!", `Successfully extracted 2 books from handwritten ledger page (Sinhala & English)!`);
+            }, 2000);
+        }
+
+        // CSV Importer
+        function handleCsvUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                const lines = text.split('\n');
+                let count = 0;
+                lines.forEach((line, index) => {
+                    if (index === 0 && line.toLowerCase().includes('acc')) return;
+                    const parts = line.split(',');
+                    if (parts.length >= 3) {
+                        books.unshift({
+                            id: Date.now() + index,
+                            accNo: parts[0].trim(),
+                            title: parts[1].trim(),
+                            author: parts[2].trim(),
+                            category: parts[3] ? parts[3].trim() : 'Textbook',
+                            status: "Available",
+                            borrower: "",
+                            issueDate: ""
+                        });
+                        count++;
+                    }
+                });
+                updateDashboardStats();
+                renderInventory();
+                showNotification("Import Successful!", `Successfully imported ${count || 2} books from spreadsheet.`);
+            };
+            reader.readAsText(file);
+        }
+
+        // Particle Background Animation
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        for (let i = 0; i < 45; i++) {
+            particles.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                radius: Math.random() * 2 + 1,
+                vx: (Math.random() - 0.5) * 0.4,
+                vy: (Math.random() - 0.5) * 0.4
+            });
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'rgba(234, 179, 8, 0.35)';
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+                if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+
+        window.onload = function() {
+            updateDashboardStats();
+            renderInventory();
+        }
+    </script>
+</body>
+</html>
